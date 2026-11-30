@@ -483,9 +483,6 @@ function App() {
 
   function renderGrid() {
     const byCoordinate = new Map(seats.map((seat) => [seat.id, seat]));
-    const lastRowSeats = seats.filter((seat) => seat.row === state.settings.rows - 1);
-    const centeredLastRow = lastRowSeats.length === state.settings.cols - 1 &&
-      lastRowSeats.every((seat, index) => seat.col === index);
     return (
       <div className={`classroom ${screen === 'presentation' ? 'large-classroom' : ''}`}>
         <div className="blackboard"><span />黒板・教室前方<span /></div>
@@ -498,12 +495,8 @@ function App() {
           {Array.from({ length: state.settings.rows * state.settings.cols }, (_, index) => {
             const row = Math.floor(index / state.settings.cols);
             const col = index % state.settings.cols;
-            if (centeredLastRow && row === state.settings.rows - 1 && col === state.settings.cols - 1) {
-              return null;
-            }
             const id = seatId(row, col);
-            const gridStart = col * 2 + (centeredLastRow && row === state.settings.rows - 1 ? 2 : 1);
-            const gridColumn = `${gridStart} / span 2`;
+            const gridColumn = `${col * 2 + 1} / span 2`;
             const seat = byCoordinate.get(id);
             return seat ? cellContent(seat, gridColumn) : (
               <button

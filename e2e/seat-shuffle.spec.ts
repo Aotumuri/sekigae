@@ -94,6 +94,17 @@ test('fills the viewport with the 43-seat board and scrolls to it when auto reve
     name: '座席 2 出席番号 25 固定席',
     exact: true,
   })).toBeVisible();
+  const secondRowFirstSeat = await page.getByRole('button', {
+    name: '座席 5',
+    exact: true,
+  }).boundingBox();
+  const lastRowFirstSeat = await page.getByRole('button', {
+    name: '座席 37',
+    exact: true,
+  }).boundingBox();
+  expect(secondRowFirstSeat).not.toBeNull();
+  expect(lastRowFirstSeat).not.toBeNull();
+  expect(Math.abs(lastRowFirstSeat!.x - secondRowFirstSeat!.x)).toBeLessThan(1);
   await page.getByRole('button', { name: '抽選をはじめる', exact: true }).click();
 
   const room = await page.locator('.reveal-room').boundingBox();
