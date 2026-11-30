@@ -57,9 +57,11 @@ localStorage. Export a JSON file for backup or transfer; importing replaces the
 current local state after validation. Clearing browser storage removes the
 saved data.
 
-## Sharing adjacency preferences
+## Configuring and sharing adjacency preferences
 
-To prepare neighbor requests for someone else, edit
+Add a pair directly in the setup sidebar under **近くにする希望** by selecting
+both participants and choosing **隣接希望を追加**. Remove a pair from the same
+list when needed. For sharing a prepared set of requests, edit
 [`examples/adjacency-preferences.example.json`](./examples/adjacency-preferences.example.json)
 and replace or add one-based participant numbers in `adjacencyPairs`, for
 example:
@@ -75,8 +77,8 @@ example:
 The recipient imports this file with the JSON import button. It keeps their
 participant list, room, and fixed seats, applies the pairs, and clears any old
 draw result. Numbers refer to the current participant-list order (the default
-list is attendance-number order). Every pair is a required side-by-side
-horizontal adjacency; an aisle or disabled seat breaks adjacency. The draw is
-uniform among assignments that satisfy all pairs and fixed seats. If the
-requests conflict with the room or fixed seats, the draw reports an error
-instead of silently ignoring a request.
+list is attendance-number order). Every pair is required to sit in adjacent
+seats in one of the four directions: front, back, left, or right. Diagonal
+seats do not count. The draw is uniform among assignments that satisfy all
+pairs and fixed seats. If the requests conflict with the room or fixed seats,
+the draw reports an error instead of silently ignoring a request.

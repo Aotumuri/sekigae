@@ -21,6 +21,8 @@ function App() {
   const [seatTool, setSeatTool] = useState<'toggle' | 'fix'>('toggle');
   const [selectedSeat, setSelectedSeat] = useState<string | null>(null);
   const [selectedParticipant, setSelectedParticipant] = useState('');
+  const [selectedAdjacencyFirst, setSelectedAdjacencyFirst] = useState('');
+  const [selectedAdjacencySecond, setSelectedAdjacencySecond] = useState('');
   const [bulkText, setBulkText] = useState('');
   const [autoCount, setAutoCount] = useState(() => String(state.settings.participants.length));
   const [message, setMessage] = useState('');
@@ -53,6 +55,25 @@ function App() {
   );
   const nextId = unrevealed[0];
   const fixedIds = Object.keys(state.settings.fixedAssignments);
+  const preferredNeighborCounts = new Map<string, number>();
+  for (const [firstId, secondId] of state.settings.adjacencyPreferences) {
+    preferredNeighborCounts.set(firstId, (preferredNeighborCounts.get(firstId) ?? 0) + 1);
+    preferredNeighborCounts.set(secondId, (preferredNeighborCounts.get(secondId) ?? 0) + 1);
+  }
+  const adjacencyPairExists = state.settings.adjacencyPreferences.some(([firstId, secondId]) =>
+    (firstId === selectedAdjacencyFirst && secondId === selectedAdjacencySecond) ||
+    (firstId === selectedAdjacencySecond && secondId === selectedAdjacencyFirst),
+  );
+  const adjacencyLimitReached = [selectedAdjacencyFirst, selectedAdjacencySecond].some(
+    (id) => (preferredNeighborCounts.get(id) ?? 0) >= 4,
+  );
+  const canAddAdjacency = Boolean(
+    selectedAdjacencyFirst &&
+    selectedAdjacencySecond &&
+    selectedAdjacencyFirst !== selectedAdjacencySecond &&
+    !adjacencyPairExists &&
+    !adjacencyLimitReached,
+  );
   const canDraw = state.settings.participants.length > 0 &&
     state.settings.participants.length <= seats.length &&
     state.settings.participants.every(({ name }) => name.trim().length > 0);
@@ -317,6 +338,29 @@ function App() {
       delete fixedAssignments[participantId];
       return { ...settings, fixedAssignments };
     });
+  }
+
+  function addAdjacencyPreference() {
+    if (!canAddAdjacency) return;
+    const pair: [string, string] = [selectedAdjacencyFirst, selectedAdjacencySecond];
+    updateSettings((settings) => ({
+      ...settings,
+      adjacencyPreferences: [...settings.adjacencyPreferences, pair],
+    }));
+    setSelectedAdjacencyFirst('');
+    setSelectedAdjacencySecond('');
+  }
+
+  function removeAdjacencyPreference(firstId: string, secondId: string) {
+    updateSettings((settings) => ({
+      ...settings,
+      adjacencyPreferences: settings.adjacencyPreferences.filter(([pairFirst, pairSecond]) =>
+        !(
+          (pairFirst === firstId && pairSecond === secondId) ||
+          (pairFirst === secondId && pairSecond === firstId)
+        ),
+      ),
+    }));
   }
 
   function newRevealOrder(orderMode: RevealOrder) {
@@ -678,8 +722,53 @@ function App() {
                 ))}
               </ul>}
             </section>
+            <section className="settings-section adjacency-section">
+              <div className="section-title">
+                <span className="section-icon">04</span>
+                <h2>近くにする希望 <span className="count-pill">{state.settings.adjacencyPreferences.length}</span></h2>
+              </div>
+              <p className="help-text">2人を選ぶと、抽選で前後左右の隣の席にします。斜めは含みません。</p>
+              <div className="adjacency-controls">
+                <select
+                  aria-label="隣接希望する参加者1"
+                  value={participantById.has(selectedAdjacencyFirst) ? selectedAdjacencyFirst : ''}
+                  onChange={(event) => setSelectedAdjacencyFirst(event.target.value)}
+                >
+                  <option value="">1人目を選択</option>
+                  {state.settings.participants.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                </select>
+                <select
+                  aria-label="隣接希望する参加者2"
+                  value={participantById.has(selectedAdjacencySecond) ? selectedAdjacencySecond : ''}
+                  onChange={(event) => setSelectedAdjacencySecond(event.target.value)}
+                >
+                  <option value="">2人目を選択</option>
+                  {state.settings.participants.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                </select>
+                <button className="button small" disabled={!canAddAdjacency} onClick={addAdjacencyPreference}>
+                  隣接希望を追加
+                </button>
+              </div>
+              {adjacencyPairExists && <p className="validation-error">この組み合わせは既に登録されています。</p>}
+              {adjacencyLimitReached && <p className="validation-error">1人が希望できる相手は最大4人です。</p>}
+              {state.settings.adjacencyPreferences.length > 0 ? (
+                <ul className="fixed-list adjacency-list">
+                  {state.settings.adjacencyPreferences.map(([firstId, secondId]) => (
+                    <li key={[firstId, secondId].sort().join(':')}>
+                      <Users size={14} />
+                      <span>{participantById.get(firstId)?.name} ↔ {participantById.get(secondId)?.name}</span>
+                      <button
+                        aria-label={`${participantById.get(firstId)?.name}と${participantById.get(secondId)?.name}の隣接希望を削除`}
+                        className="tiny-icon"
+                        onClick={() => removeAdjacencyPreference(firstId, secondId)}
+                      ><X size={15} /></button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="help-text">まだ希望は登録されていません。</p>}
+            </section>
             <section className="settings-section display-section">
-              <div className="section-title"><span className="section-icon">04</span><h2>発表</h2></div>
+              <div className="section-title"><span className="section-icon">05</span><h2>発表</h2></div>
               <label className="select-label">公開順
                 <select aria-label="公開順" value={state.presentation.orderMode} onChange={(e) => newRevealOrder(e.target.value as RevealOrder)}>
                   <option value="registration">参加者の登録順</option><option value="seat">座席順</option><option value="random">ランダム順</option>

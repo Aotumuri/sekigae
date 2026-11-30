@@ -1,5 +1,5 @@
 import {
-  areSeatsAdjacent, horizontalNeighborIds, MAX_GRID_SIZE, seatId,
+  areSeatsAdjacent, neighboringSeatIds, MAX_GRID_SIZE, seatId,
   type AppSettings, type DrawResult,
 } from './model';
 
@@ -102,7 +102,7 @@ export function drawSeats(
   const preferredNeighbors = new Map<string, number>();
   const openSeatSet = new Set(openSeats);
   const hasOpenAdjacentSeat = (id: string) =>
-    horizontalNeighborIds(id).some((neighbor) => openSeatSet.has(neighbor));
+    neighboringSeatIds(id).some((neighbor) => openSeatSet.has(neighbor));
   const hasOpenAdjacentPair = openSeats.some(hasOpenAdjacentSeat);
   for (const pair of adjacencyPreferences) {
     if (
@@ -134,8 +134,8 @@ export function drawSeats(
       throw new Error('有効な隣接席がないため、隣接希望を満たせません。');
     }
   }
-  if ([...preferredNeighbors.values()].some((count) => count > 2)) {
-    throw new Error('横並びで希望できる相手は、1人につき最大2人です。');
+  if ([...preferredNeighbors.values()].some((count) => count > 4)) {
+    throw new Error('前後左右で希望できる相手は、1人につき最大4人です。');
   }
 
   for (let attempt = 0; attempt < MAX_DRAW_ATTEMPTS; attempt += 1) {

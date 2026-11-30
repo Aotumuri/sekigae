@@ -52,11 +52,29 @@ describe('drawSeats', () => {
     settings.fixedAssignments = {};
     settings.adjacencyPreferences = [['a', 'b']];
     const result = drawSeats(settings, () => 0, fixedDate);
-    expect(Math.abs(
-      Number(result.assignments.a!.split('-')[1]) -
-      Number(result.assignments.b!.split('-')[1]),
-    )).toBe(1);
+    expect(areSeatsAdjacent(result.assignments.a!, result.assignments.b!)).toBe(true);
     expect(new Set(Object.values(result.assignments)).size).toBe(4);
+  });
+
+  it('treats seats in all four directions as adjacent, but not diagonal seats', () => {
+    expect(areSeatsAdjacent('1-1', '0-1')).toBe(true);
+    expect(areSeatsAdjacent('1-1', '2-1')).toBe(true);
+    expect(areSeatsAdjacent('1-1', '1-0')).toBe(true);
+    expect(areSeatsAdjacent('1-1', '1-2')).toBe(true);
+    expect(areSeatsAdjacent('1-1', '0-0')).toBe(false);
+    expect(areSeatsAdjacent('1-1', '2-2')).toBe(false);
+  });
+
+  it('satisfies a front-to-back pair in a one-column classroom', () => {
+    const settings = initialState().settings;
+    settings.rows = 2;
+    settings.cols = 1;
+    settings.enabledSeats = ['0-0', '1-0'];
+    settings.participants = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    settings.fixedAssignments = {};
+    settings.adjacencyPreferences = [['a', 'b']];
+    const result = drawSeats(settings, () => 0, fixedDate);
+    expect(areSeatsAdjacent(result.assignments.a!, result.assignments.b!)).toBe(true);
   });
 
   it('satisfies a configured pair in the default classroom using secure randomness', () => {
@@ -84,6 +102,16 @@ describe('drawSeats', () => {
     settings.enabledSeats = ['0-0', '0-2'];
     settings.fixedAssignments = {};
     expect(() => drawSeats(settings, () => 0, fixedDate)).toThrow(/有効な隣接席がない/);
+  });
+
+  it('rejects more than four requested neighbors for one participant', () => {
+    const settings = initialState().settings;
+    settings.participants = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id }));
+    settings.fixedAssignments = {};
+    settings.adjacencyPreferences = [
+      ['a', 'b'], ['a', 'c'], ['a', 'd'], ['a', 'e'], ['a', 'f'],
+    ];
+    expect(() => drawSeats(settings, () => 0, fixedDate)).toThrow(/最大4人/);
   });
 
   it('allows everyone to be fixed and rejects capacity and duplicate IDs', () => {

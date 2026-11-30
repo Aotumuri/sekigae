@@ -45,8 +45,38 @@ test('imports attendance-number neighbor preferences and draws adjacent seats', 
   });
   const [firstRow, firstCol] = assignments[0]!.split('-').map(Number);
   const [secondRow, secondCol] = assignments[1]!.split('-').map(Number);
-  expect(firstRow).toBe(secondRow);
-  expect(Math.abs(firstCol! - secondCol!)).toBe(1);
+  expect(Math.abs(firstRow! - secondRow!) + Math.abs(firstCol! - secondCol!)).toBe(1);
+});
+
+test('adds and removes participant adjacency preferences in the setup UI', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('隣接希望する参加者1').selectOption({ label: '出席番号 01' });
+  await page.getByLabel('隣接希望する参加者2').selectOption({ label: '出席番号 02' });
+  await page.getByRole('button', { name: '隣接希望を追加', exact: true }).click();
+  await expect(page.locator('.adjacency-list').getByText(
+    '出席番号 01 ↔ 出席番号 02',
+    { exact: true },
+  )).toBeVisible();
+  await page.getByRole('button', {
+    name: '出席番号 01と出席番号 02の隣接希望を削除',
+    exact: true,
+  }).click();
+  await expect(page.locator('.adjacency-list')).toHaveCount(0);
+
+  await page.getByLabel('隣接希望する参加者1').selectOption({ label: '出席番号 01' });
+  await page.getByLabel('隣接希望する参加者2').selectOption({ label: '出席番号 02' });
+  await page.getByRole('button', { name: '隣接希望を追加', exact: true }).click();
+  await page.getByRole('button', { name: '抽選をはじめる', exact: true }).click();
+  const assignments = await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('classroom-seat-shuffle-v1')!);
+    return [
+      saved.result.assignments['participant-1'],
+      saved.result.assignments['participant-2'],
+    ] as string[];
+  });
+  const [firstRow, firstCol] = assignments[0]!.split('-').map(Number);
+  const [secondRow, secondCol] = assignments[1]!.split('-').map(Number);
+  expect(Math.abs(firstRow! - secondRow!) + Math.abs(firstCol! - secondCol!)).toBe(1);
 });
 
 test('toggles seats on and off in the room editor', async ({ page }) => {

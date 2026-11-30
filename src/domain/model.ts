@@ -55,16 +55,21 @@ export function seatId(row: number, col: number): string {
   return `${row}-${col}`;
 }
 
-export function horizontalNeighborIds(id: string): string[] {
+export function neighboringSeatIds(id: string): string[] {
   const coordinates = /^(\d+)-(\d+)$/.exec(id);
   if (!coordinates) return [];
   const row = Number(coordinates[1]);
   const col = Number(coordinates[2]);
-  return [seatId(row, col - 1), seatId(row, col + 1)];
+  return [
+    seatId(row - 1, col),
+    seatId(row + 1, col),
+    seatId(row, col - 1),
+    seatId(row, col + 1),
+  ];
 }
 
 export function areSeatsAdjacent(firstId: string, secondId: string): boolean {
-  return horizontalNeighborIds(firstId).includes(secondId);
+  return neighboringSeatIds(firstId).includes(secondId);
 }
 
 export function createSeats(settings: Pick<AppSettings, 'rows' | 'cols' | 'enabledSeats'>): Seat[] {
@@ -192,7 +197,7 @@ export function validateState(value: unknown): AppState {
     adjacencyPairKeys.add(key);
     for (const id of pair) {
       const count = (adjacencyCounts.get(id) ?? 0) + 1;
-      if (count > 2) throw new Error('横並びで希望できる相手は、1人につき最大2人です。');
+      if (count > 4) throw new Error('前後左右で希望できる相手は、1人につき最大4人です。');
       adjacencyCounts.set(id, count);
     }
   }

@@ -159,7 +159,9 @@ unnecessary jargon, and instructions that assume a particular class size.
 - **Primary action**: one unmistakable draw button; unavailable capacity is
   explained adjacent to it.
 - **Setup controls**: grouped room dimensions, participants, fixed assignment,
-  reveal preferences, and output/reset controls.
+  participant adjacency pairs, reveal preferences, and output/reset controls.
+  Adjacency pairs are edited with participant selectors and a removable list;
+  clarify that only the four cardinal directions count, not diagonals.
 - **Presentation controls**: reveal mode, ordering, next, auto/pause, reveal
   remaining, fullscreen, print, and PNG.
 - **Feedback**: inline status/error message with a dismiss action; destructive
