@@ -62,3 +62,34 @@ test('auto reveal can be paused and resumed', async ({ page }) => {
   await page.getByRole('button', { name: /自動発表/ }).click();
   await expect(page.locator('.reveal-status strong')).toContainText('2 / 2 人');
 });
+
+test('keeps a 43-seat board full-width with controls below it', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/');
+  await page.getByLabel('行数').fill('4');
+  await page.getByLabel('列数').fill('12');
+  for (let index = 0; index < 19; index += 1) {
+    await page.locator('.empty-cell').first().click();
+  }
+  await page.getByLabel('生成する人数').fill('43');
+  await page.getByRole('button', { name: '作成', exact: true }).click();
+  await expect(page.getByText('43 人の参加者')).toBeVisible();
+  await page.getByRole('button', { name: '抽選をはじめる' }).click();
+
+  const room = await page.locator('.reveal-room').boundingBox();
+  const controls = await page.locator('.reveal-panel').boundingBox();
+  const mapWidth = await page.locator('.classroom').evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(room).not.toBeNull();
+  expect(controls).not.toBeNull();
+  expect(controls!.y).toBeGreaterThanOrEqual(room!.y + room!.height);
+  expect(mapWidth.scrollWidth).toBeLessThanOrEqual(mapWidth.clientWidth + 1);
+  await page.getByRole('button', { name: /次の人を発表/ }).click();
+  await expect(page.locator('.seat-name.attendance')).toHaveCount(1);
+  await expect(page.locator('.reveal-room .seat-number')).toHaveCount(0);
+  await expect(page.locator('.seat-name.attendance .seat-attendance-label')).toHaveText('出席番号');
+  await expect(page.locator('.seat-name.attendance .seat-attendance-number')).toHaveText('01');
+  await expect(page.getByText('着席しました')).toHaveCount(0);
+});

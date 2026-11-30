@@ -116,11 +116,11 @@ establish hierarchy. Avoid all-caps Japanese copy.
 ## Layout
 
 Maintain a 4px spacing rhythm. On desktop, setup uses a dominant room map and
-a narrow settings rail; presentation uses the largest practical map and a
-focused reveal rail. On narrow screens, place the seat map first, then stack
-controls. Seat coordinates remain stable across irregular rows and aisles.
-Allow the map to scroll horizontally rather than making seat controls
-unusable.
+a narrow settings rail; presentation uses the full available width for the
+seat map, with reveal status and controls below it. On narrow screens, place
+the seat map first, then stack controls. Seat coordinates remain stable across
+irregular rows and aisles. On small screens, allow a wide map to scroll
+horizontally rather than making seat controls unusable.
 
 ## Elevation & Depth
 
@@ -148,8 +148,9 @@ unnecessary jargon, and instructions that assume a particular class size.
 
 ## Components
 
-- **Seat map**: numbered active seat, quiet empty cell, selected seat, fixed
-  seat with a lock, and unrevealed/revealed states.
+- **Seat map**: numbered active seats in the editor; centered participant
+  identity in the reveal view; quiet empty cell, fixed-seat lock, and
+  unrevealed/revealed states.
 - **Primary action**: one unmistakable draw button; unavailable capacity is
   explained adjacent to it.
 - **Setup controls**: grouped room dimensions, participants, fixed assignment,

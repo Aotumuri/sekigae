@@ -427,6 +427,7 @@ function App() {
     const isSelected = selectedSeat === seat.id;
     const isHighlighted = highlighted === seat.id;
     const isEditor = screen === 'setup';
+    const attendanceNumber = person?.name.match(/^出席番号\s*(.+)$/u)?.[1];
     return (
       <button
         className={`seat ${isSelected ? 'selected' : ''} ${isHighlighted ? 'highlighted' : ''} ${isFixed ? 'fixed' : ''} ${!isEditor && !personId ? 'empty' : ''}`}
@@ -448,13 +449,17 @@ function App() {
         }}
         disabled={!isEditor}
       >
-        <span className="seat-number">席 {seat.number}</span>
+        {isEditor && <span className="seat-number">席 {seat.number}</span>}
         {isFixed && <LockKeyhole className="seat-lock" size={13} aria-label="固定席" />}
-        <span className="seat-name">
+        <span className={`seat-name ${!isEditor && !personId ? 'empty' : ''} ${!isEditor && isRevealed && attendanceNumber ? 'attendance' : ''}`}>
           {isEditor ? person?.name ?? '' :
-            (personId ? (isRevealed ? person?.name : '？') : '空席')}
+            !personId ? '空席' :
+              !isRevealed ? '？' :
+                attendanceNumber ? <>
+                  <span className="seat-attendance-label">出席番号</span>
+                  <strong className="seat-attendance-number">{attendanceNumber}</strong>
+                </> : person?.name}
         </span>
-        {!isEditor && isRevealed && person && <span className="seat-caption">着席しました</span>}
       </button>
     );
   }
@@ -464,7 +469,9 @@ function App() {
     return (
       <div className={`classroom ${screen === 'presentation' ? 'large-classroom' : ''}`}>
         <div className="blackboard"><span />黒板・教室前方<span /></div>
-        <div className="seat-grid" style={{ gridTemplateColumns: `repeat(${state.settings.cols}, minmax(74px, 1fr))` }}>
+        <div className="seat-grid" style={{
+          gridTemplateColumns: `repeat(${state.settings.cols}, ${screen === 'presentation' ? 'minmax(54px, 1fr)' : 'minmax(74px, 1fr)'})`,
+        }}>
           {Array.from({ length: state.settings.rows * state.settings.cols }, (_, index) => {
             const id = seatId(Math.floor(index / state.settings.cols), index % state.settings.cols);
             const seat = byCoordinate.get(id);
@@ -672,7 +679,7 @@ function App() {
         <div className="reveal-layout">
           <section className="reveal-room">
             <div className="reveal-status">
-              <div><span className="eyebrow">SEATS REVEALED</span><strong>{revealedSet.size}<small> / {state.settings.participants.length} 人</small></strong></div>
+              <div><span className="eyebrow">発表済み</span><strong>{revealedSet.size}<small> / {state.settings.participants.length} 人</small></strong></div>
               <span className="remaining-count">残り <b>{unrevealed.length}</b> 人</span>
             </div>
             {renderGrid()}
@@ -684,7 +691,7 @@ function App() {
               </div>
             )}
             <div className="next-card">
-              <span className="eyebrow">{unrevealed.length ? 'NEXT UP' : 'COMPLETE'}</span>
+              <span className="eyebrow">{unrevealed.length ? '次の発表' : '発表完了'}</span>
               {nextPerson && nextSeat ? <><strong>{nextPerson.name}</strong><span>の席を発表します</span><div className="next-seat-number">席 <b>{nextSeat.number}</b></div></> :
                 <><strong>発表完了</strong><span>みんなの座席が決まりました。</span><Check className="complete-check" size={24} /></>}
             </div>
