@@ -82,10 +82,25 @@ test('keeps a 43-seat board full-width with controls below it', async ({ page })
     clientWidth: element.clientWidth,
     scrollWidth: element.scrollWidth,
   }));
+  const seatBoxes = await page.locator('.seat').evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    }),
+  );
   expect(room).not.toBeNull();
   expect(controls).not.toBeNull();
   expect(controls!.y).toBeGreaterThanOrEqual(room!.y + room!.height);
   expect(mapWidth.scrollWidth).toBeLessThanOrEqual(mapWidth.clientWidth + 1);
+  for (let first = 0; first < seatBoxes.length; first += 1) {
+    for (let second = first + 1; second < seatBoxes.length; second += 1) {
+      const a = seatBoxes[first]!;
+      const b = seatBoxes[second]!;
+      const overlaps = a.x < b.x + b.width && b.x < a.x + a.width &&
+        a.y < b.y + b.height && b.y < a.y + a.height;
+      expect(overlaps, `seat ${first + 1} overlaps seat ${second + 1}`).toBe(false);
+    }
+  }
   await page.getByRole('button', { name: /次の人を発表/ }).click();
   await expect(page.locator('.seat-name.attendance')).toHaveCount(1);
   await expect(page.locator('.reveal-room .seat-number')).toHaveCount(0);

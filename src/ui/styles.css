@@ -178,8 +178,8 @@ h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.25; letter-spa
 .remaining-count b { color: var(--text); font-size: 16px; }
 .large-classroom { margin-top: 19px; }
 .large-classroom .blackboard { margin-bottom: 24px; }
-.large-classroom .seat-grid { width: 100%; gap: clamp(6px, 1vw, 13px); }
-.large-classroom .seat { min-height: 82px; aspect-ratio: 1.7 / 1; }
+.large-classroom .seat-grid { width: 100%; column-gap: 14px; row-gap: 14px; grid-auto-rows: 88px; }
+.large-classroom .seat { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; }
 .large-classroom .seat-number { font-size: clamp(10px, 1vw, 13px); }
 .large-classroom .seat-name { font-size: clamp(12px, 1.2vw, 17px); }
 .large-classroom .seat-name.attendance { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; white-space: normal; line-height: 1.15; }
@@ -241,7 +241,7 @@ h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.25; letter-spa
   .reveal-controls { grid-column: 1 / -1; grid-row: auto; }
   .all-revealed-note { grid-column: 1 / -1; grid-row: auto; }
   .presentation-footer { grid-column: 1 / -1; }
-  .large-classroom .seat { min-height: 70px; }
+  .large-classroom .seat-grid { grid-auto-rows: 76px; gap: 10px; }
 }
 @media (max-width: 520px) {
   .app { padding: 0 10px; }
@@ -265,7 +265,8 @@ h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.25; letter-spa
   .settings-panel { grid-template-columns: 1fr; }
   .draw-area { grid-column: auto; }
   .reveal-room { padding: 14px 10px; }
-  .large-classroom .seat { min-height: 51px; aspect-ratio: 1.05 / 1; }
+  .large-classroom .seat-grid { grid-auto-rows: 66px; gap: 7px; }
+  .large-classroom .seat { height: 100%; }
   .large-classroom .seat-name { font-size: 9px; }
   .large-classroom .seat-number { font-size: 8px; }
   .reveal-panel { grid-template-columns: 1fr; }
