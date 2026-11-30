@@ -6,13 +6,20 @@ import { areSeatsAdjacent, createSeats, initialState, seatId, validateState } fr
 const fixedDate = () => new Date('2026-01-02T03:04:05.000Z');
 
 describe('drawSeats', () => {
-  it('starts with the 43-seat classroom and fixes participant 25 to the second seat in front', () => {
+  it('defaults to a centered front row, full middle rows, and a left-aligned final row', () => {
     const { settings } = initialState();
     const seats = createSeats(settings);
     expect(seats).toHaveLength(43);
     expect(settings.participants).toHaveLength(43);
     expect(settings.fixedAssignments['participant-25']).toBe(seatId(0, 3));
     expect(seats[1]).toMatchObject({ id: seatId(0, 3), row: 0, col: 3 });
+    expect(seats.filter((seat) => seat.row === 0).map((seat) => seat.col)).toEqual([2, 3, 4, 5]);
+    for (let row = 1; row < 5; row += 1) {
+      expect(seats.filter((seat) => seat.row === row).map((seat) => seat.col))
+        .toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    }
+    expect(seats.filter((seat) => seat.row === 5).map((seat) => seat.col))
+      .toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 
   it('assigns every participant a unique enabled seat and leaves extra seats empty', () => {
