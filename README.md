@@ -61,7 +61,8 @@ saved data.
 
 To prepare neighbor requests for someone else, edit
 [`examples/adjacency-preferences.example.json`](./examples/adjacency-preferences.example.json)
-and add one-based participant numbers to `adjacencyPairs`, for example:
+and replace or add one-based participant numbers in `adjacencyPairs`, for
+example:
 
 ```json
 {

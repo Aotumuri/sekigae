@@ -26,7 +26,7 @@ test('supports irregular seats and fixed-seat assignment before drawing', async 
   await page.getByRole('button', { name: '固定', exact: true }).click();
   await expect(page.locator('.fixed-list').getByText('出席番号 01', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '抽選をはじめる', exact: true }).click();
-  await expect(page.getByText('残り')).toBeVisible();
+  await expect(page.locator('.remaining-count')).toBeVisible();
   await expect(page.getByRole('button', {
     name: '座席 1 出席番号 01 固定席',
     exact: true,
@@ -36,15 +36,7 @@ test('supports irregular seats and fixed-seat assignment before drawing', async 
 test('imports attendance-number neighbor preferences and draws adjacent seats', async ({ page }) => {
   await page.goto('/');
   page.on('dialog', (dialog) => dialog.accept());
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'neighbor-preferences.json',
-    mimeType: 'application/json',
-    buffer: new TextEncoder().encode(JSON.stringify({
-      format: 'classroom-seat-shuffle-adjacency-preferences',
-      version: 1,
-      adjacencyPairs: [[1, 2]],
-    })),
-  });
+  await page.locator('input[type="file"]').setInputFiles('examples/adjacency-preferences.example.json');
   await expect(page.getByText('隣接希望を読み込みました。')).toBeVisible();
   await page.getByRole('button', { name: '抽選をはじめる', exact: true }).click();
   const assignments = await page.evaluate(() => {

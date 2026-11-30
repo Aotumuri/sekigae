@@ -1,5 +1,5 @@
 {
   "format": "classroom-seat-shuffle-adjacency-preferences",
   "version": 1,
-  "adjacencyPairs": []
+  "adjacencyPairs": [[1, 2]]
 }
