@@ -22,10 +22,9 @@ function App() {
   const [selectedSeat, setSelectedSeat] = useState<string | null>(null);
   const [selectedParticipant, setSelectedParticipant] = useState('');
   const [bulkText, setBulkText] = useState('');
-  const [autoCount, setAutoCount] = useState('24');
+  const [autoCount, setAutoCount] = useState(() => String(state.settings.participants.length));
   const [message, setMessage] = useState('');
   const [highlighted, setHighlighted] = useState<string | null>(null);
-  const [largeReveal, setLargeReveal] = useState<{ name: string; seat: number } | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -77,12 +76,7 @@ function App() {
     const revealId = unrevealed[0];
     if (!revealId) return;
     timer.current = window.setTimeout(() => {
-      const seat = seatById.get(assignments[revealId]!);
       setHighlighted(assignments[revealId]!);
-      if (seat) setLargeReveal({
-        name: participantById.get(revealId)?.name ?? '',
-        seat: seat.number,
-      });
       setState((current) => {
         const next = advancePresentation(current.presentation, true);
         return {
@@ -93,8 +87,8 @@ function App() {
     }, state.settings.intervalMs);
     return () => window.clearTimeout(timer.current);
   }, [
-    assignments, participantById, seatById, state.presentation.auto,
-    state.presentation.mode, state.presentation.revealed, state.result, screen,
+    assignments, state.presentation.auto, state.presentation.mode,
+    state.presentation.revealed, state.result, screen,
     state.settings.intervalMs, unrevealed,
   ]);
 
@@ -136,13 +130,11 @@ function App() {
 
   function revealNext() {
     if (!state.result || state.presentation.mode !== 'individual' || !nextId) return;
-    const seat = seatById.get(assignments[nextId]!);
     setState((current) => ({
       ...current,
       presentation: advancePresentation(current.presentation).presentation,
     }));
     setHighlighted(assignments[nextId]!);
-    if (seat) setLargeReveal({ name: participantById.get(nextId)?.name ?? '', seat: seat.number });
   }
 
   function revealAll() {
@@ -173,7 +165,6 @@ function App() {
         presentation: { ...current.presentation, mode: 'individual', order, revealed: fixedRevealed, auto: false },
       }));
       setScreen('presentation');
-      setLargeReveal(null);
       setMessage('');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '抽選に失敗しました。');
@@ -261,14 +252,20 @@ function App() {
       setMessage('人数は0〜500の整数で指定してください。');
       return;
     }
-    updateSettings((settings) => ({
-      ...settings,
-      participants: Array.from({ length: count }, (_, index) => ({
-        id: makeId(),
+    updateSettings((settings) => {
+      const participants = Array.from({ length: count }, (_, index) => ({
+        id: `participant-${index + 1}`,
         name: `出席番号 ${String(index + 1).padStart(2, '0')}`,
-      })),
-      fixedAssignments: {},
-    }));
+      }));
+      const participantIds = new Set(participants.map(({ id }) => id));
+      return {
+        ...settings,
+        participants,
+        fixedAssignments: Object.fromEntries(
+          Object.entries(settings.fixedAssignments).filter(([id]) => participantIds.has(id)),
+        ),
+      };
+    });
     setMessage('');
   }
 
@@ -352,6 +349,7 @@ function App() {
     if (!window.confirm('設定、参加者、固定席、抽選結果をすべて初期化します。よろしいですか？')) return;
     setState(initialState());
     setScreen('setup');
+    setAutoCount('43');
     setSelectedSeat(null);
     setSeatTool('toggle');
     setBulkText('');
@@ -418,7 +416,7 @@ function App() {
     });
   }
 
-  function cellContent(seat: Seat) {
+  function cellContent(seat: Seat, gridColumn: string) {
     const personId = assignedSeatToParticipant.get(seat.id) ??
       (screen === 'setup' ? fixedParticipantBySeat.get(seat.id) : undefined);
     const person = personId ? participantById.get(personId) : undefined;
@@ -433,6 +431,7 @@ function App() {
         className={`seat ${isSelected ? 'selected' : ''} ${isHighlighted ? 'highlighted' : ''} ${isFixed ? 'fixed' : ''} ${!isEditor && !personId ? 'empty' : ''}`}
         key={seat.id}
         type="button"
+        style={{ gridColumn }}
         aria-label={`座席 ${seat.number}${person && (isRevealed || isEditor) ? ` ${person.name}` : !isEditor && !personId ? ' 空席' : ''}${isFixed ? ' 固定席' : ''}`}
         onClick={() => {
           if (!isEditor) return;
@@ -466,21 +465,35 @@ function App() {
 
   function renderGrid() {
     const byCoordinate = new Map(seats.map((seat) => [seat.id, seat]));
+    const lastRowSeats = seats.filter((seat) => seat.row === state.settings.rows - 1);
+    const centeredLastRow = lastRowSeats.length === state.settings.cols - 1 &&
+      lastRowSeats.every((seat, index) => seat.col === index);
     return (
       <div className={`classroom ${screen === 'presentation' ? 'large-classroom' : ''}`}>
         <div className="blackboard"><span />黒板・教室前方<span /></div>
         <div className="seat-grid" style={{
-          gridTemplateColumns: `repeat(${state.settings.cols}, ${screen === 'presentation' ? 'minmax(54px, 1fr)' : 'minmax(74px, 1fr)'})`,
+          gridTemplateColumns: `repeat(${state.settings.cols * 2}, ${screen === 'presentation' ? 'minmax(0, 1fr)' : 'minmax(37px, 1fr)'})`,
+          ...(screen === 'presentation' && {
+            gridTemplateRows: `repeat(${state.settings.rows}, minmax(0, 1fr))`,
+          }),
         }}>
           {Array.from({ length: state.settings.rows * state.settings.cols }, (_, index) => {
-            const id = seatId(Math.floor(index / state.settings.cols), index % state.settings.cols);
+            const row = Math.floor(index / state.settings.cols);
+            const col = index % state.settings.cols;
+            if (centeredLastRow && row === state.settings.rows - 1 && col === state.settings.cols - 1) {
+              return null;
+            }
+            const id = seatId(row, col);
+            const gridStart = col * 2 + (centeredLastRow && row === state.settings.rows - 1 ? 2 : 1);
+            const gridColumn = `${gridStart} / span 2`;
             const seat = byCoordinate.get(id);
-            return seat ? cellContent(seat) : (
+            return seat ? cellContent(seat, gridColumn) : (
               <button
                 type="button"
                 key={id}
                 className={`empty-cell ${selectedSeat === id ? 'selected' : ''}`}
-                aria-label={`通路・座席なし ${Math.floor(index / state.settings.cols) + 1}行 ${index % state.settings.cols + 1}列`}
+                style={{ gridColumn }}
+                aria-label={`通路・座席なし ${row + 1}行 ${col + 1}列`}
                 onClick={() => screen === 'setup' && seatTool === 'toggle' && toggleSeat(id)}
               >
                 {screen === 'setup' && <span>＋</span>}
@@ -511,7 +524,6 @@ function App() {
   }
 
   const nextPerson = nextId ? participantById.get(nextId) : undefined;
-  const nextSeat = nextId ? seatById.get(assignments[nextId]!) : undefined;
 
   return (
     <main className={screen === 'presentation' ? 'app presentation-app' : 'app'}>
@@ -685,14 +697,9 @@ function App() {
             {renderGrid()}
           </section>
           <aside className="reveal-panel">
-            {largeReveal && (
-              <div className="latest-reveal" key={`${largeReveal.name}-${largeReveal.seat}`}>
-                <span>ただいま発表</span><strong>{largeReveal.name}</strong><b>席 {largeReveal.seat}</b>
-              </div>
-            )}
             <div className="next-card">
               <span className="eyebrow">{unrevealed.length ? '次の発表' : '発表完了'}</span>
-              {nextPerson && nextSeat ? <><strong>{nextPerson.name}</strong><span>の席を発表します</span><div className="next-seat-number">席 <b>{nextSeat.number}</b></div></> :
+              {nextPerson ? <strong>{nextPerson.name}</strong> :
                 <><strong>発表完了</strong><span>みんなの座席が決まりました。</span><Check className="complete-check" size={24} /></>}
             </div>
             <label className="select-label">公開順

@@ -32,11 +32,11 @@ test('supports irregular seats and fixed-seat assignment before drawing', async 
 
 test('toggles seats on and off in the room editor', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('30', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('43', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: '座席 1' }).click();
-  await expect(page.getByText('29', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('42', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: '通路・座席なし 1行 1列' }).click();
-  await expect(page.getByText('30', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('43', { exact: true }).first()).toBeVisible();
 });
 
 test('renders on mobile and supports dark mode', async ({ page }) => {
@@ -66,14 +66,8 @@ test('auto reveal can be paused and resumed', async ({ page }) => {
 test('keeps a 43-seat board full-width with controls below it', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/');
-  await page.getByLabel('行数').fill('4');
-  await page.getByLabel('列数').fill('12');
-  for (let index = 0; index < 19; index += 1) {
-    await page.locator('.empty-cell').first().click();
-  }
-  await page.getByLabel('生成する人数').fill('43');
-  await page.getByRole('button', { name: '作成', exact: true }).click();
   await expect(page.getByText('43 人の参加者')).toBeVisible();
+  await expect(page.getByRole('button', { name: '座席 2 出席番号 25 固定席' })).toBeVisible();
   await page.getByRole('button', { name: '抽選をはじめる' }).click();
 
   const room = await page.locator('.reveal-room').boundingBox();
@@ -91,6 +85,8 @@ test('keeps a 43-seat board full-width with controls below it', async ({ page })
   expect(room).not.toBeNull();
   expect(controls).not.toBeNull();
   expect(controls!.y).toBeGreaterThanOrEqual(room!.y + room!.height);
+  expect(room!.y + room!.height).toBeLessThanOrEqual(768);
+  expect(controls!.y + controls!.height).toBeLessThanOrEqual(768);
   expect(mapWidth.scrollWidth).toBeLessThanOrEqual(mapWidth.clientWidth + 1);
   for (let first = 0; first < seatBoxes.length; first += 1) {
     for (let second = first + 1; second < seatBoxes.length; second += 1) {

@@ -1,15 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { drawSeats } from './draw';
 import { advancePresentation, createRevealOrder, setAutomaticReveal } from './presentation';
-import { initialState, validateState } from './model';
+import { createSeats, initialState, seatId, validateState } from './model';
 
 const fixedDate = () => new Date('2026-01-02T03:04:05.000Z');
 
 describe('drawSeats', () => {
+  it('starts with the 43-seat classroom and fixes participant 25 to the second seat in front', () => {
+    const { settings } = initialState();
+    const seats = createSeats(settings);
+    expect(seats).toHaveLength(43);
+    expect(settings.participants).toHaveLength(43);
+    expect(settings.fixedAssignments['participant-25']).toBe(seatId(0, 3));
+    expect(seats[1]).toMatchObject({ id: seatId(0, 3), row: 0, col: 3 });
+  });
+
   it('assigns every participant a unique enabled seat and leaves extra seats empty', () => {
     const settings = initialState().settings;
     settings.enabledSeats = ['0-0', '0-2', '1-1'];
     settings.participants = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    settings.fixedAssignments = {};
     const result = drawSeats(settings, () => 0, fixedDate);
     expect(Object.keys(result.assignments)).toEqual(['a', 'b']);
     expect(new Set(Object.values(result.assignments)).size).toBe(2);

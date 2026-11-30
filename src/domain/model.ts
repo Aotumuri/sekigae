@@ -65,21 +65,25 @@ export function createSeats(settings: Pick<AppSettings, 'rows' | 'cols' | 'enabl
 }
 
 export function initialState(): AppState {
-  const rows = 5;
-  const cols = 6;
+  const rows = 6;
+  const cols = 8;
   return {
     version: 1,
     settings: {
       rows,
       cols,
-      enabledSeats: Array.from({ length: rows * cols }, (_, index) =>
-        seatId(Math.floor(index / cols), index % cols),
-      ),
-      participants: Array.from({ length: 24 }, (_, index) => ({
+      enabledSeats: [
+        ...Array.from({ length: 4 }, (_, index) => seatId(0, index + 2)),
+        ...Array.from({ length: 4 }, (_, row) =>
+          Array.from({ length: cols }, (_, col) => seatId(row + 1, col)),
+        ).flat(),
+        ...Array.from({ length: 7 }, (_, col) => seatId(rows - 1, col)),
+      ],
+      participants: Array.from({ length: 43 }, (_, index) => ({
         id: `participant-${index + 1}`,
         name: `出席番号 ${String(index + 1).padStart(2, '0')}`,
       })),
-      fixedAssignments: {},
+      fixedAssignments: { 'participant-25': seatId(0, 3) },
       theme: 'system',
       animation: true,
       intervalMs: 1800,
