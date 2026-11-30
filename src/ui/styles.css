@@ -166,15 +166,15 @@ h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.25; letter-spa
 .validation-error { margin: 0 0 10px; color: var(--danger); font-size: 11px; line-height: 1.5; }
 .notice { position: sticky; top: 8px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; border: 1px solid #e8caca; border-radius: 5px; background: var(--panel-bg); padding: 10px 13px; color: var(--danger); font-size: 12px; }
 .notice button { display: grid; place-items: center; border: 0; background: transparent; color: inherit; }
-.presentation-app { max-width: 1800px; height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.presentation-app { max-width: 1800px; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow: visible; }
 .presentation-app .topbar { flex: 0 0 54px; height: 54px; }
 .presentation-app .page-heading { flex: 0 0 auto; align-items: center; padding: 7px 0 9px; }
 .presentation-app .page-heading .eyebrow { margin-bottom: 3px; font-size: 9px; }
 .presentation-app .page-heading h1 { font-size: 25px; }
 .presentation-app .page-heading .subtitle { margin-top: 3px; font-size: 11px; }
 .presentation-app .presentation-actions .button { min-height: 32px; }
-.reveal-layout { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; gap: 8px; align-items: stretch; overflow: hidden; }
-.reveal-room { min-width: 0; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-bg); padding: 10px 16px; }
+.reveal-layout { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.reveal-room { min-width: 0; height: calc(100dvh - 160px); min-height: 360px; flex: 0 0 auto; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-bg); padding: 10px 16px; }
 .reveal-status { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--line); padding-bottom: 15px; }
 .presentation-app .reveal-status { flex: 0 0 auto; padding-bottom: 7px; }
 .reveal-status .eyebrow { display: block; margin: 0 0 4px; }
@@ -273,7 +273,7 @@ h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.25; letter-spa
   .room-footer { font-size: 9px; }
   .settings-panel { grid-template-columns: 1fr; }
   .draw-area { grid-column: auto; }
-  .reveal-room { padding: 14px 10px; }
+  .reveal-room { height: calc(100dvh - 205px); padding: 14px 10px; }
   .large-classroom .seat-grid { gap: 3px; }
   .large-classroom .seat { min-height: 0; height: 100%; }
   .large-classroom .seat-name { font-size: 9px; }

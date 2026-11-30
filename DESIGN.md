@@ -119,7 +119,9 @@ Maintain a 4px spacing rhythm. On desktop, setup uses a dominant room map and
 a narrow settings rail; presentation uses the full available width for the
 seat map, with reveal status and controls below it. The presentation view uses
 the viewport height as a constraint so every seat row remains visible without
-scrolling; give the map the remaining space after compact status and controls.
+scrolling; give the map the remaining space after compact status, and let
+controls continue below the fold. Starting auto reveal returns the viewport to
+the top of the board; keyboard controls remain available during the reveal.
 On narrow screens, place the seat map first, then stack controls. Seat
 coordinates remain stable across irregular rows and aisles. In presentation,
 fit the full grid to the available width rather than introducing horizontal

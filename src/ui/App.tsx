@@ -101,6 +101,12 @@ function App() {
         event.preventDefault();
         revealNext();
       }
+      if (event.key.toLowerCase() === 'a' &&
+          state.presentation.mode === 'individual' &&
+          (state.presentation.auto || unrevealed.length > 0)) {
+        event.preventDefault();
+        toggleAutoReveal();
+      }
       if (event.key.toLowerCase() === 'f') void toggleFullscreen();
     };
     window.addEventListener('keydown', onKeyDown);
@@ -513,6 +519,20 @@ function App() {
     if (mode === 'all') revealAll();
   }
 
+  function toggleAutoReveal() {
+    const starting = !state.presentation.auto;
+    setState((current) => ({
+      ...current,
+      presentation: setAutomaticReveal(current.presentation, !current.presentation.auto),
+    }));
+    if (starting) {
+      requestAnimationFrame(() => window.scrollTo({
+        top: 0,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      }));
+    }
+  }
+
   function openSetup() {
     setState((current) => ({
       ...current,
@@ -714,14 +734,11 @@ function App() {
             {state.presentation.mode === 'individual' && (
               <div className="reveal-controls">
                 <button className="button primary wide" disabled={!nextId} onClick={revealNext}><ArrowRight size={18} /> 次の人を発表</button>
-                <button className="button wide" disabled={!unrevealed.length} onClick={() => setState((current) => ({
-                  ...current,
-                  presentation: setAutomaticReveal(current.presentation, !current.presentation.auto),
-                }))}>
+                <button className="button wide" disabled={!unrevealed.length && !state.presentation.auto} onClick={toggleAutoReveal}>
                   {state.presentation.auto ? '一時停止' : '自動発表'} {state.presentation.auto ? 'Ⅱ' : '▶'}
                 </button>
                 <button className="button wide" disabled={!unrevealed.length} onClick={revealAll}>残り全員を発表</button>
-                <p className="keyboard-hint">Space / N 次を発表　 F 全画面</p>
+                <p className="keyboard-hint">Space / N 次を発表　 A 自動・停止　 F 全画面</p>
               </div>
             )}
             {state.presentation.mode === 'all' && <p className="all-revealed-note"><Users size={16} /> 全員の座席を公開しています。</p>}

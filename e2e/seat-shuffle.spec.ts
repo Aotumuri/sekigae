@@ -55,15 +55,16 @@ test('auto reveal can be paused and resumed', async ({ page }) => {
   await page.getByLabel('自動発表の間隔').selectOption('800');
   await page.getByRole('button', { name: '抽選をはじめる' }).click();
   await page.getByRole('button', { name: /自動発表/ }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(page.locator('.reveal-status strong')).toContainText('1 / 2 人');
-  await page.getByRole('button', { name: /一時停止/ }).click();
+  await page.keyboard.press('a');
   await page.waitForTimeout(1000);
   await expect(page.locator('.reveal-status strong')).toContainText('1 / 2 人');
-  await page.getByRole('button', { name: /自動発表/ }).click();
+  await page.keyboard.press('a');
   await expect(page.locator('.reveal-status strong')).toContainText('2 / 2 人');
 });
 
-test('keeps a 43-seat board full-width with controls below it', async ({ page }) => {
+test('fills the viewport with the 43-seat board and scrolls to it when auto reveal starts', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/');
   await expect(page.getByText('43 人の参加者')).toBeVisible();
@@ -86,7 +87,7 @@ test('keeps a 43-seat board full-width with controls below it', async ({ page })
   expect(controls).not.toBeNull();
   expect(controls!.y).toBeGreaterThanOrEqual(room!.y + room!.height);
   expect(room!.y + room!.height).toBeLessThanOrEqual(768);
-  expect(controls!.y + controls!.height).toBeLessThanOrEqual(768);
+  expect(Math.min(...seatBoxes.map(({ height }) => height))).toBeGreaterThan(45);
   expect(mapWidth.scrollWidth).toBeLessThanOrEqual(mapWidth.clientWidth + 1);
   for (let first = 0; first < seatBoxes.length; first += 1) {
     for (let second = first + 1; second < seatBoxes.length; second += 1) {
