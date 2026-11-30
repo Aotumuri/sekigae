@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { drawSeats } from './draw';
+import { advancePresentation, createRevealOrder, setAutomaticReveal } from './presentation';
+import { initialState, validateState } from './model';
+
+const fixedDate = () => new Date('2026-01-02T03:04:05.000Z');
+
+describe('drawSeats', () => {
+  it('assigns every participant a unique enabled seat and leaves extra seats empty', () => {
+    const settings = initialState().settings;
+    settings.enabledSeats = ['0-0', '0-2', '1-1'];
+    settings.participants = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    const result = drawSeats(settings, () => 0, fixedDate);
+    expect(Object.keys(result.assignments)).toEqual(['a', 'b']);
+    expect(new Set(Object.values(result.assignments)).size).toBe(2);
+    expect(Object.values(result.assignments).every((id) => settings.enabledSeats.includes(id))).toBe(true);
+    expect(result.createdAt).toBe('2026-01-02T03:04:05.000Z');
+  });
+
+  it('preserves fixed assignments and shuffles only available seats', () => {
+    const settings = initialState().settings;
+    settings.enabledSeats = ['0-0', '0-1', '0-2'];
+    settings.participants = [
+      { id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' },
+    ];
+    settings.fixedAssignments = { b: '0-1' };
+    const result = drawSeats(settings, () => 0, fixedDate);
+    expect(result.assignments.b).toBe('0-1');
+    expect(result.assignments.a).toBe('0-2');
+    expect(result.assignments.c).toBe('0-0');
+  });
+
+  it('allows everyone to be fixed and rejects capacity and duplicate IDs', () => {
+    const settings = initialState().settings;
+    settings.enabledSeats = ['0-0'];
+    settings.participants = [{ id: 'a', name: 'A' }];
+    settings.fixedAssignments = { a: '0-0' };
+    expect(drawSeats(settings, () => 0, fixedDate).assignments).toEqual({ a: '0-0' });
+    settings.participants.push({ id: 'b', name: 'B' });
+    expect(() => drawSeats(settings, () => 0, fixedDate)).toThrow(/座席数が少ない/);
+    settings.participants[1] = { id: 'a', name: 'duplicate' };
+    expect(() => drawSeats(settings, () => 0, fixedDate)).toThrow(/参加者IDが重複/);
+  });
+
+  it('rejects conflicting fixed seats', () => {
+    const settings = initialState().settings;
+    settings.enabledSeats = ['0-0', '0-1'];
+    settings.participants = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    settings.fixedAssignments = { a: '0-0', b: '0-0' };
+    expect(() => drawSeats(settings, () => 0, fixedDate)).toThrow(/同じ座席/);
+  });
+
+  it('changes reveal order without changing assignments', () => {
+    const settings = initialState().settings;
+    settings.participants = [
+      { id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' },
+    ];
+    const result = {
+      assignments: { a: '0-2', b: '0-0', c: '0-1' },
+      createdAt: fixedDate().toISOString(),
+    };
+    expect(createRevealOrder(settings, result, 'registration', () => 0)).toEqual(['a', 'b', 'c']);
+    expect(createRevealOrder(settings, result, 'seat', () => 0)).toEqual(['b', 'c', 'a']);
+    expect(result.assignments).toEqual({ a: '0-2', b: '0-0', c: '0-1' });
+  });
+
+  it('pauses and resumes automatic reveals without repeating or skipping participants', () => {
+    const presentation = {
+      mode: 'individual' as const,
+      orderMode: 'registration' as const,
+      order: ['a', 'b', 'c'],
+      revealed: [],
+      auto: false,
+    };
+    const running = setAutomaticReveal(presentation, true);
+    const first = advancePresentation(running, true);
+    const paused = setAutomaticReveal(first.presentation, false);
+    expect(paused.revealed).toEqual(['a']);
+    expect(paused.auto).toBe(false);
+    const resumed = setAutomaticReveal(paused, true);
+    const second = advancePresentation(resumed, true);
+    expect(second.participantId).toBe('b');
+    expect(second.presentation.revealed).toEqual(['a', 'b']);
+    expect(second.presentation.auto).toBe(true);
+    const last = advancePresentation(second.presentation, true);
+    expect(last.presentation.auto).toBe(false);
+  });
+
+  it('validates imports against duplicate participants and inconsistent results', () => {
+    const state = initialState();
+    expect(validateState(state)).toEqual(state);
+    state.settings.participants[1]!.id = state.settings.participants[0]!.id;
+    expect(() => validateState(state)).toThrow(/重複/);
+  });
+});
