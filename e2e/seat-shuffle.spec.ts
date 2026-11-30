@@ -6,7 +6,7 @@ test('draws, changes reveal order, reveals, and restores progress after reload',
   await page.getByLabel('生成する人数').fill('3');
   await page.getByRole('button', { name: '作成', exact: true }).click();
   await expect(page.getByText('3 人の参加者')).toBeVisible();
-  await page.getByRole('button', { name: '抽選をはじめる' }).click();
+  await page.getByRole('button', { name: '抽選をはじめる', exact: true }).click();
   await expect(page.getByRole('heading', { name: '新しい席を発表' })).toBeVisible();
   await page.getByLabel('公開順').selectOption('seat');
   await page.getByRole('button', { name: /次の人を発表/ }).click();
@@ -21,22 +21,49 @@ test('supports irregular seats and fixed-seat assignment before drawing', async 
   await page.getByLabel('生成する人数').fill('2');
   await page.getByRole('button', { name: '作成', exact: true }).click();
   await page.getByRole('button', { name: '固定席を指定' }).click();
-  await page.getByRole('button', { name: '座席 1' }).click();
+  await page.getByRole('button', { name: '座席 1', exact: true }).click();
   await page.getByLabel('固定する参加者').selectOption({ label: '出席番号 01' });
   await page.getByRole('button', { name: '固定', exact: true }).click();
-  await expect(page.getByText('出席番号 01').last()).toBeVisible();
-  await page.getByRole('button', { name: /抽選をはじめる/ }).click();
+  await expect(page.locator('.fixed-list').getByText('出席番号 01', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '抽選をはじめる', exact: true }).click();
   await expect(page.getByText('残り')).toBeVisible();
-  await expect(page.getByRole('button', { name: /座席 1 .*固定席/ })).toBeVisible();
+  await expect(page.getByRole('button', {
+    name: '座席 1 出席番号 01 固定席',
+    exact: true,
+  })).toBeVisible();
+});
+
+test('imports attendance-number neighbor preferences and draws adjacent seats', async ({ page }) => {
+  await page.goto('/');
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'neighbor-preferences.json',
+    mimeType: 'application/json',
+    buffer: new TextEncoder().encode(JSON.stringify({
+      format: 'classroom-seat-shuffle-adjacency-preferences',
+      version: 1,
+      adjacencyPairs: [[1, 2]],
+    })),
+  });
+  await expect(page.getByText('隣接希望を読み込みました。')).toBeVisible();
+  await page.getByRole('button', { name: '抽選をはじめる', exact: true }).click();
+  const assignments = await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('classroom-seat-shuffle-v1')!);
+    return [saved.result.assignments['participant-1'], saved.result.assignments['participant-2']];
+  });
+  const [firstRow, firstCol] = assignments[0]!.split('-').map(Number);
+  const [secondRow, secondCol] = assignments[1]!.split('-').map(Number);
+  expect(firstRow).toBe(secondRow);
+  expect(Math.abs(firstCol! - secondCol!)).toBe(1);
 });
 
 test('toggles seats on and off in the room editor', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('43', { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: '座席 1' }).click();
-  await expect(page.getByText('42', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('.seat-total strong')).toHaveText('43');
+  await page.getByRole('button', { name: '座席 1', exact: true }).click();
+  await expect(page.locator('.seat-total strong')).toHaveText('42');
   await page.getByRole('button', { name: '通路・座席なし 1行 1列' }).click();
-  await expect(page.getByText('43', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('.seat-total strong')).toHaveText('43');
 });
 
 test('renders on mobile and supports dark mode', async ({ page }) => {
@@ -53,14 +80,17 @@ test('auto reveal can be paused and resumed', async ({ page }) => {
   await page.getByLabel('生成する人数').fill('2');
   await page.getByRole('button', { name: '作成', exact: true }).click();
   await page.getByLabel('自動発表の間隔').selectOption('800');
-  await page.getByRole('button', { name: '抽選をはじめる' }).click();
+  await page.getByRole('button', { name: '抽選をはじめる', exact: true }).click();
+  await page.clock.install();
   await page.getByRole('button', { name: /自動発表/ }).click();
+  await page.clock.runFor(800);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(page.locator('.reveal-status strong')).toContainText('1 / 2 人');
   await page.keyboard.press('a');
-  await page.waitForTimeout(1000);
+  await page.clock.runFor(1000);
   await expect(page.locator('.reveal-status strong')).toContainText('1 / 2 人');
   await page.keyboard.press('a');
+  await page.clock.runFor(800);
   await expect(page.locator('.reveal-status strong')).toContainText('2 / 2 人');
 });
 
@@ -68,8 +98,11 @@ test('fills the viewport with the 43-seat board and scrolls to it when auto reve
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/');
   await expect(page.getByText('43 人の参加者')).toBeVisible();
-  await expect(page.getByRole('button', { name: '座席 2 出席番号 25 固定席' })).toBeVisible();
-  await page.getByRole('button', { name: '抽選をはじめる' }).click();
+  await expect(page.getByRole('button', {
+    name: '座席 2 出席番号 25 固定席',
+    exact: true,
+  })).toBeVisible();
+  await page.getByRole('button', { name: '抽選をはじめる', exact: true }).click();
 
   const room = await page.locator('.reveal-room').boundingBox();
   const controls = await page.locator('.reveal-panel').boundingBox();
@@ -98,10 +131,14 @@ test('fills the viewport with the 43-seat board and scrolls to it when auto reve
       expect(overlaps, `seat ${first + 1} overlaps seat ${second + 1}`).toBe(false);
     }
   }
-  await page.getByRole('button', { name: /次の人を発表/ }).click();
   await expect(page.locator('.seat-name.attendance')).toHaveCount(1);
+  await expect(page.locator('.seat.fixed .seat-attendance-number')).toHaveText('25');
+  await page.getByRole('button', { name: /次の人を発表/ }).click();
+  await expect(page.locator('.seat-name.attendance')).toHaveCount(2);
   await expect(page.locator('.reveal-room .seat-number')).toHaveCount(0);
-  await expect(page.locator('.seat-name.attendance .seat-attendance-label')).toHaveText('出席番号');
-  await expect(page.locator('.seat-name.attendance .seat-attendance-number')).toHaveText('01');
+  await expect(page.locator('.seat-name.attendance .seat-attendance-label')).toHaveCount(2);
+  await expect(page.locator('.seat.fixed .seat-attendance-number')).toHaveText('25');
+  const revealedNumbers = await page.locator('.seat-name.attendance .seat-attendance-number').allTextContents();
+  expect(revealedNumbers).toEqual(expect.arrayContaining(['01', '25']));
   await expect(page.getByText('着席しました')).toHaveCount(0);
 });
