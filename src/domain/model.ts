@@ -7,6 +7,8 @@ export interface Participant {
   name: string;
 }
 
+export type AdjacencyPair = [string, string];
+
 export interface Seat {
   id: string;
   row: number;
@@ -20,6 +22,7 @@ export interface AppSettings {
   enabledSeats: string[];
   participants: Participant[];
   fixedAssignments: Record<string, string>;
+  adjacencyPreferences: AdjacencyPair[];
   theme: Theme;
   animation: boolean;
   intervalMs: number;
@@ -50,6 +53,18 @@ export const STORAGE_KEY = 'classroom-seat-shuffle-v1';
 
 export function seatId(row: number, col: number): string {
   return `${row}-${col}`;
+}
+
+export function horizontalNeighborIds(id: string): string[] {
+  const coordinates = /^(\d+)-(\d+)$/.exec(id);
+  if (!coordinates) return [];
+  const row = Number(coordinates[1]);
+  const col = Number(coordinates[2]);
+  return [seatId(row, col - 1), seatId(row, col + 1)];
+}
+
+export function areSeatsAdjacent(firstId: string, secondId: string): boolean {
+  return horizontalNeighborIds(firstId).includes(secondId);
 }
 
 export function createSeats(settings: Pick<AppSettings, 'rows' | 'cols' | 'enabledSeats'>): Seat[] {
@@ -84,6 +99,7 @@ export function initialState(): AppState {
         name: `出席番号 ${String(index + 1).padStart(2, '0')}`,
       })),
       fixedAssignments: { 'participant-25': seatId(0, 3) },
+      adjacencyPreferences: [],
       theme: 'system',
       animation: true,
       intervalMs: 1800,
@@ -154,6 +170,32 @@ export function validateState(value: unknown): AppState {
     }
     participantIds.add(participant.id);
   }
+  const adjacencyPreferences = settings.adjacencyPreferences === undefined
+    ? []
+    : settings.adjacencyPreferences;
+  const adjacencyPairKeys = new Set<string>();
+  const adjacencyCounts = new Map<string, number>();
+  if (!Array.isArray(adjacencyPreferences) || adjacencyPreferences.length > 500) {
+    throw new Error('隣接希望の数が不正です。');
+  }
+  for (const pair of adjacencyPreferences) {
+    if (
+      !Array.isArray(pair) ||
+      pair.length !== 2 ||
+      pair.some((id) => typeof id !== 'string' || !participantIds.has(id)) ||
+      pair[0] === pair[1]
+    ) {
+      throw new Error('隣接希望の参加者番号が不正です。');
+    }
+    const key = [...pair].sort().join('\0');
+    if (adjacencyPairKeys.has(key)) throw new Error('同じ隣接希望が重複しています。');
+    adjacencyPairKeys.add(key);
+    for (const id of pair) {
+      const count = (adjacencyCounts.get(id) ?? 0) + 1;
+      if (count > 2) throw new Error('横並びで希望できる相手は、1人につき最大2人です。');
+      adjacencyCounts.set(id, count);
+    }
+  }
   const fixedParticipants = new Set<string>();
   const fixedSeats = new Set<string>();
   for (const [participantId, fixedSeatId] of Object.entries(settings.fixedAssignments)) {
@@ -190,6 +232,9 @@ export function validateState(value: unknown): AppState {
       new Set(assignedSeats).size !== assignedSeats.length ||
       Object.entries(settings.fixedAssignments).some(
         ([participantId, fixedSeatId]) => result.assignments[participantId] !== fixedSeatId,
+      ) ||
+      adjacencyPreferences.some(([firstId, secondId]) =>
+        !areSeatsAdjacent(result.assignments[firstId]!, result.assignments[secondId]!),
       )
     ) {
       throw new Error('抽選結果の整合性が確認できません。');
@@ -220,5 +265,8 @@ export function validateState(value: unknown): AppState {
   } else if (presentation.order.length || presentation.revealed.length || presentation.auto) {
     throw new Error('抽選前の発表状態が不正です。');
   }
-  return candidate as AppState;
+  return {
+    ...candidate,
+    settings: { ...settings, adjacencyPreferences },
+  } as AppState;
 }

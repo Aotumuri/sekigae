@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { drawSeats } from './draw';
+import { drawSeats, secureRandomInt } from './draw';
 import { advancePresentation, createRevealOrder, setAutomaticReveal } from './presentation';
-import { createSeats, initialState, seatId, validateState } from './model';
+import { areSeatsAdjacent, createSeats, initialState, seatId, validateState } from './model';
 
 const fixedDate = () => new Date('2026-01-02T03:04:05.000Z');
 
@@ -38,6 +38,52 @@ describe('drawSeats', () => {
     expect(result.assignments.b).toBe('0-1');
     expect(result.assignments.a).toBe('0-2');
     expect(result.assignments.c).toBe('0-0');
+  });
+
+  it('keeps requested participants in adjacent seats while drawing the rest randomly', () => {
+    const settings = initialState().settings;
+    settings.rows = 1;
+    settings.cols = 4;
+    settings.enabledSeats = ['0-0', '0-1', '0-2', '0-3'];
+    settings.participants = [
+      { id: 'a', name: 'A' }, { id: 'b', name: 'B' },
+      { id: 'c', name: 'C' }, { id: 'd', name: 'D' },
+    ];
+    settings.fixedAssignments = {};
+    settings.adjacencyPreferences = [['a', 'b']];
+    const result = drawSeats(settings, () => 0, fixedDate);
+    expect(Math.abs(
+      Number(result.assignments.a!.split('-')[1]) -
+      Number(result.assignments.b!.split('-')[1]),
+    )).toBe(1);
+    expect(new Set(Object.values(result.assignments)).size).toBe(4);
+  });
+
+  it('satisfies a configured pair in the default classroom using secure randomness', () => {
+    const settings = initialState().settings;
+    settings.adjacencyPreferences = [['participant-1', 'participant-2']];
+    const result = drawSeats(settings, secureRandomInt, fixedDate);
+    expect(areSeatsAdjacent(
+      result.assignments['participant-1']!,
+      result.assignments['participant-2']!,
+    )).toBe(true);
+    expect(result.assignments['participant-25']).toBe(seatId(0, 3));
+  });
+
+  it('respects adjacency to a fixed seat and rejects preferences split by an aisle', () => {
+    const settings = initialState().settings;
+    settings.rows = 1;
+    settings.cols = 3;
+    settings.enabledSeats = ['0-0', '0-1', '0-2'];
+    settings.participants = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    settings.fixedAssignments = { a: '0-0' };
+    settings.adjacencyPreferences = [['a', 'b']];
+    const result = drawSeats(settings, (max) => max - 1, fixedDate);
+    expect(result.assignments).toEqual({ a: '0-0', b: '0-1' });
+
+    settings.enabledSeats = ['0-0', '0-2'];
+    settings.fixedAssignments = {};
+    expect(() => drawSeats(settings, () => 0, fixedDate)).toThrow(/有効な隣接席がない/);
   });
 
   it('allows everyone to be fixed and rejects capacity and duplicate IDs', () => {

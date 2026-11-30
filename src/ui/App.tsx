@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { drawSeats, secureRandomInt } from '../domain/draw';
 import { advancePresentation, createRevealOrder, setAutomaticReveal } from '../domain/presentation';
-import { exportState, importState, loadState, saveState } from '../domain/persistence';
+import { exportState, importConfiguration, loadState, saveState } from '../domain/persistence';
 import {
   createSeats, initialState, MAX_GRID_SIZE, seatId, type AppSettings, type AppState,
   type RevealMode, type RevealOrder, type Seat,
@@ -248,6 +248,9 @@ function App() {
         ...settings,
         participants: settings.participants.filter((person) => person.id !== id),
         fixedAssignments,
+        adjacencyPreferences: settings.adjacencyPreferences.filter(([firstId, secondId]) =>
+          firstId !== id && secondId !== id,
+        ),
       };
     });
   }
@@ -270,6 +273,9 @@ function App() {
         fixedAssignments: Object.fromEntries(
           Object.entries(settings.fixedAssignments).filter(([id]) => participantIds.has(id)),
         ),
+        adjacencyPreferences: settings.adjacencyPreferences.filter(([firstId, secondId]) =>
+          participantIds.has(firstId) && participantIds.has(secondId),
+        ),
       };
     });
     setMessage('');
@@ -285,6 +291,7 @@ function App() {
       ...settings,
       participants: names.map((name) => ({ id: makeId(), name })),
       fixedAssignments: {},
+      adjacencyPreferences: [],
     }));
     setBulkText('');
     setMessage(`${names.length}人を登録しました。`);
@@ -339,13 +346,18 @@ function App() {
     event.target.value = '';
     if (!file) return;
     try {
-      const imported = importState(await file.text());
-      if (!window.confirm('現在の設定・抽選結果を読み込んだデータに置き換えますか？')) return;
-      setState(imported);
-      setScreen(imported.result ? 'presentation' : 'setup');
+      const imported = importConfiguration(await file.text(), state);
+      const prompt = imported.kind === 'adjacency-preferences'
+        ? 'この隣接希望を読み込み、現在の抽選結果を破棄しますか？'
+        : '現在の設定・抽選結果を読み込んだデータに置き換えますか？';
+      if (!window.confirm(prompt)) return;
+      setState(imported.state);
+      setScreen(imported.state.result ? 'presentation' : 'setup');
       setSelectedSeat(null);
       setSeatTool('toggle');
-      setMessage('設定を読み込みました。');
+      setMessage(imported.kind === 'adjacency-preferences'
+        ? '隣接希望を読み込みました。'
+        : '設定を読み込みました。');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '設定を読み込めませんでした。');
     }

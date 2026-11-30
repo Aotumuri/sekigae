@@ -56,3 +56,26 @@ Settings, draw results, and reveal progress are stored in this browser's
 localStorage. Export a JSON file for backup or transfer; importing replaces the
 current local state after validation. Clearing browser storage removes the
 saved data.
+
+## Sharing adjacency preferences
+
+To prepare neighbor requests for someone else, edit
+[`examples/adjacency-preferences.example.json`](./examples/adjacency-preferences.example.json)
+and add one-based participant numbers to `adjacencyPairs`, for example:
+
+```json
+{
+  "format": "classroom-seat-shuffle-adjacency-preferences",
+  "version": 1,
+  "adjacencyPairs": [[12, 13], [25, 26]]
+}
+```
+
+The recipient imports this file with the JSON import button. It keeps their
+participant list, room, and fixed seats, applies the pairs, and clears any old
+draw result. Numbers refer to the current participant-list order (the default
+list is attendance-number order). Every pair is a required side-by-side
+horizontal adjacency; an aisle or disabled seat breaks adjacency. The draw is
+uniform among assignments that satisfy all pairs and fixed seats. If the
+requests conflict with the room or fixed seats, the draw reports an error
+instead of silently ignoring a request.

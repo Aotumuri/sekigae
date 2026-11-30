@@ -1,6 +1,14 @@
-import { MAX_GRID_SIZE, seatId, type AppSettings, type DrawResult } from './model';
+import {
+  areSeatsAdjacent, horizontalNeighborIds, MAX_GRID_SIZE, seatId,
+  type AppSettings, type DrawResult,
+} from './model';
 
 export type RandomInt = (maxExclusive: number) => number;
+
+const RANDOM_BUFFER_SIZE = 1024;
+const randomBuffer = new Uint32Array(RANDOM_BUFFER_SIZE);
+let randomBufferOffset = RANDOM_BUFFER_SIZE;
+const MAX_DRAW_ATTEMPTS = 100_000;
 
 export function secureRandomInt(maxExclusive: number): number {
   if (!Number.isSafeInteger(maxExclusive) || maxExclusive < 1 || maxExclusive > 0x100000000) {
@@ -11,11 +19,13 @@ export function secureRandomInt(maxExclusive: number): number {
   }
   const range = 0x100000000;
   const limit = Math.floor(range / maxExclusive) * maxExclusive;
-  const buffer = new Uint32Array(1);
   let value: number;
   do {
-    globalThis.crypto.getRandomValues(buffer);
-    value = buffer[0]!;
+    if (randomBufferOffset === randomBuffer.length) {
+      globalThis.crypto.getRandomValues(randomBuffer);
+      randomBufferOffset = 0;
+    }
+    value = randomBuffer[randomBufferOffset++]!;
   } while (value >= limit);
   return value % maxExclusive;
 }
@@ -81,9 +91,64 @@ export function drawSeats(
   if (openParticipants.length > openSeats.length) {
     throw new Error('固定席を除くと、参加者数より有効な座席数が少ないため抽選できません。');
   }
-  const shuffledSeats = shuffle(openSeats, randomInt);
-  openParticipants.forEach((participantId, index) => {
-    assignments[participantId] = shuffledSeats[index]!;
-  });
-  return { assignments, createdAt: now().toISOString() };
+
+  const adjacencyPreferences = settings.adjacencyPreferences === undefined
+    ? []
+    : settings.adjacencyPreferences;
+  if (!Array.isArray(adjacencyPreferences) || adjacencyPreferences.length > 500) {
+    throw new Error('隣接希望の数が不正です。');
+  }
+  const preferencePairs = new Set<string>();
+  const preferredNeighbors = new Map<string, number>();
+  const openSeatSet = new Set(openSeats);
+  const hasOpenAdjacentSeat = (id: string) =>
+    horizontalNeighborIds(id).some((neighbor) => openSeatSet.has(neighbor));
+  const hasOpenAdjacentPair = openSeats.some(hasOpenAdjacentSeat);
+  for (const pair of adjacencyPreferences) {
+    if (
+      !Array.isArray(pair) ||
+      pair.length !== 2 ||
+      pair.some((id) => !participantSet.has(id)) ||
+      pair[0] === pair[1]
+    ) {
+      throw new Error('隣接希望の参加者番号が不正です。');
+    }
+    const key = [...pair].sort().join('\0');
+    if (preferencePairs.has(key)) throw new Error('同じ隣接希望が重複しています。');
+    preferencePairs.add(key);
+    for (const participantId of pair) {
+      preferredNeighbors.set(participantId, (preferredNeighbors.get(participantId) ?? 0) + 1);
+    }
+    const firstSeat = assignments[pair[0]];
+    const secondSeat = assignments[pair[1]];
+    if (firstSeat && secondSeat && !areSeatsAdjacent(firstSeat, secondSeat)) {
+      throw new Error('固定席が隣接希望と両立していません。');
+    }
+    if (firstSeat && !secondSeat && !hasOpenAdjacentSeat(firstSeat)) {
+      throw new Error('固定席の隣に有効な座席がなく、隣接希望を満たせません。');
+    }
+    if (secondSeat && !firstSeat && !hasOpenAdjacentSeat(secondSeat)) {
+      throw new Error('固定席の隣に有効な座席がなく、隣接希望を満たせません。');
+    }
+    if (!firstSeat && !secondSeat && !hasOpenAdjacentPair) {
+      throw new Error('有効な隣接席がないため、隣接希望を満たせません。');
+    }
+  }
+  if ([...preferredNeighbors.values()].some((count) => count > 2)) {
+    throw new Error('横並びで希望できる相手は、1人につき最大2人です。');
+  }
+
+  for (let attempt = 0; attempt < MAX_DRAW_ATTEMPTS; attempt += 1) {
+    const shuffledSeats = shuffle([...openSeats], randomInt);
+    const candidateAssignments = { ...assignments };
+    openParticipants.forEach((participantId, index) => {
+      candidateAssignments[participantId] = shuffledSeats[index]!;
+    });
+    if (adjacencyPreferences.every(([firstId, secondId]) =>
+      areSeatsAdjacent(candidateAssignments[firstId]!, candidateAssignments[secondId]!),
+    )) {
+      return { assignments: candidateAssignments, createdAt: now().toISOString() };
+    }
+  }
+  throw new Error('隣接希望を満たす配置を見つけられませんでした。希望の組み合わせを減らすか、固定席を見直してください。');
 }
